@@ -1,0 +1,6 @@
+{
+    "model_type": "bilstm",
+    "vocab_size": 32,
+    "num_classes": 3,
+    "max_length": 200
+}

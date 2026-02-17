@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentiment Pulse | AI Analysis</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Outfit:wght@400;700;800&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div class="blob-bg">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+    <div class="container">
+        <header>
+            <h1 class="shimmer">Sentiment<span>Pulse</span></h1>
+        </header>
+
+        <main>
+            <div class="input-card">
+                <textarea id="userInput"
+                    placeholder="Type your review here... (e.g., 'The visuals were stunning but the lack of character development was disappointing.')"></textarea>
+                <button id="analyzeBtn" onclick="analyzeSentiment()">
+                    <span id="btnText">Analyze Sentiment</span>
+                    <div id="spinner" class="spinner hidden"></div>
+                </button>
+            </div>
+
+            <div id="resultCard" class="result-card hidden">
+                <div class="sentiment-indicator" id="sentimentIcon"></div>
+                <h2 id="sentimentResult">Positive</h2>
+
+                <div class="distribution-container">
+                    <div class="dist-row">
+                        <span>Positive</span>
+                        <div class="progress-bar mini">
+                            <div id="probPos" class="progress-fill pos-fill"></div>
+                        </div>
+                        <span id="valPos">0%</span>
+                    </div>
+                    <div class="dist-row">
+                        <span>Negative</span>
+                        <div class="progress-bar mini">
+                            <div id="probNeg" class="progress-fill neg-fill"></div>
+                        </div>
+                        <span id="valNeg">0%</span>
+                    </div>
+                    <div class="dist-row">
+                        <span>Mixed</span>
+                        <div class="progress-bar mini">
+                            <div id="probMix" class="progress-fill mix-fill"></div>
+                        </div>
+                        <span id="valMix">0%</span>
+                    </div>
+                </div>
+
+                <div id="explainabilityCard" class="explainability-card hidden">
+                    <h3>Impact Analysis</h3>
+                    <div id="tokenContainer" class="token-container"></div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Advanced Multi-Class Sequential Analysis</p>
+        </footer>
+    </div>
+
+    <script>
+        async function analyzeSentiment() {
+            const text = document.getElementById('userInput').value;
+            const btn = document.getElementById('analyzeBtn');
+            const btnText = document.getElementById('btnText');
+            const spinner = document.getElementById('spinner');
+            const resultCard = document.getElementById('resultCard');
+
+            if (!text.trim()) {
+                alert("Please enter some text!");
+                return;
+            }
+
+            btn.disabled = true;
+            btnText.classList.add('hidden');
+            spinner.classList.remove('hidden');
+            resultCard.classList.add('hidden');
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+
+                const sentimentResult = document.getElementById('sentimentResult');
+                const sentimentIcon = document.getElementById('sentimentIcon');
+
+                sentimentResult.textContent = data.sentiment;
+
+                // Update Bars
+                updateBar('probPos', 'valPos', data.distribution.Positive);
+                updateBar('probNeg', 'valNeg', data.distribution.Negative);
+                updateBar('probMix', 'valMix', data.distribution.Mixed);
+
+                // Set theme
+                resultCard.className = 'result-card active ' + data.sentiment.toLowerCase();
+                const icons = { 'Positive': '✨', 'Negative': '🌑', 'Mixed': '🌓' };
+                sentimentIcon.innerHTML = icons[data.sentiment];
+
+                // Render Explainability
+                const explainCard = document.getElementById('explainabilityCard');
+                const tokenContainer = document.getElementById('tokenContainer');
+                tokenContainer.innerHTML = '';
+
+                if (data.explainability && data.explainability.length > 0) {
+                    const maxWeight = Math.max(...data.explainability.map(w => w.weight));
+                    data.explainability.forEach(item => {
+                        const span = document.createElement('span');
+                        span.className = 'token';
+                        span.textContent = item.token;
+                        // Normalize weight for visibility
+                        const intensity = (item.weight / maxWeight);
+                        span.style.backgroundColor = `rgba(139, 92, 246, ${intensity * 0.4})`;
+                        span.style.borderColor = `rgba(244, 114, 182, ${intensity * 0.6})`;
+                        tokenContainer.appendChild(span);
+                    });
+                    explainCard.classList.remove('hidden');
+                } else {
+                    explainCard.classList.add('hidden');
+                }
+
+                resultCard.classList.remove('hidden');
+
+            } catch (error) {
+                alert("Error: " + error.message);
+            } finally {
+                btn.disabled = false;
+                btnText.classList.remove('hidden');
+                spinner.classList.add('hidden');
+            }
+        }
+
+        function updateBar(barId, valId, prob) {
+            const percent = (prob * 100).toFixed(1) + '%';
+            document.getElementById(barId).style.width = percent;
+            document.getElementById(valId).textContent = percent;
+        }
+    </script>
+</body>
+
+</html>
